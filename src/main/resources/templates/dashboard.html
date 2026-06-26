@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
+<head th:replace="~{fragments/layout :: head('Dashboard · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('dashboard')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Dashboard')}"></div>
+    <div class="content">
+
+        <div class="stat-grid">
+            <div class="card stat-card">
+                <div class="icon">🚥</div>
+                <div class="label">Total Signals</div>
+                <div class="value" th:text="${totalSignals}">0</div>
+            </div>
+            <div class="card stat-card">
+                <div class="icon">⚠️</div>
+                <div class="label">Total Accidents</div>
+                <div class="value" th:text="${totalAccidents}">0</div>
+            </div>
+            <div class="card stat-card">
+                <div class="icon">🛰️</div>
+                <div class="label">Traffic Records</div>
+                <div class="value" th:text="${totalTrafficRecords}">0</div>
+            </div>
+            <div class="card stat-card">
+                <div class="icon">🔴</div>
+                <div class="label">High Congestion Areas</div>
+                <div class="value" th:text="${highCongestionAreas}">0</div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h2>Recent Alerts</h2>
+                <div th:if="${#lists.isEmpty(recentAlerts)}" class="muted">No alerts yet.</div>
+                <div th:each="n : ${recentAlerts}" class="feed-item">
+                    <div class="dot"></div>
+                    <div>
+                        <div th:text="${n.message}">message</div>
+                        <div class="time">
+                            <span th:text="${n.type}">type</span> ·
+                            <span th:text="${#temporals.format(n.createdAt, 'yyyy-MM-dd HH:mm')}">time</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Areas Needing Attention (High Traffic)</h2>
+                <div th:if="${#lists.isEmpty(highAreas)}" class="muted">All clear — no high-traffic areas.</div>
+                <table class="data" th:unless="${#lists.isEmpty(highAreas)}">
+                    <thead><tr><th>Area</th><th>Vehicles</th><th>Level</th><th>Green Time</th></tr></thead>
+                    <tbody>
+                    <tr th:each="d : ${highAreas}">
+                        <td th:text="${d.area}">area</td>
+                        <td th:text="${d.vehicleCount}">0</td>
+                        <td><span class="badge badge-HIGH">HIGH</span></td>
+                        <td th:text="${d.greenTimeSeconds} + 's'">0s</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+<script th:src="@{/js/common.js}"></script>
+</body>
+</html>

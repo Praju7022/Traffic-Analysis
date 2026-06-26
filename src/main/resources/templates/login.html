@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Login · SmartTraffic')}"></head>
+<body>
+<div class="auth-wrap">
+    <div class="auth-card">
+        <div class="brand">🚦 SmartTraffic</div>
+        <div class="subtitle">Traffic Control & Analysis System</div>
+
+        <div th:if="${param.error}" class="alert alert-error">Invalid username or password.</div>
+        <div th:if="${param.logout}" class="alert alert-success">You have been logged out.</div>
+        <div th:if="${param.registered}" class="alert alert-success">Account created — please log in.</div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-row">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" autofocus required/>
+            </div>
+            <div class="form-row">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required/>
+            </div>
+            <button class="btn btn-primary" type="submit" style="width:100%;">Sign In</button>
+        </form>
+        <p class="muted" style="text-align:center; margin-top:18px;">
+            No account? <a th:href="@{/register}">Register as a user</a>
+        </p>
+    </div>
+</div>
+</body>
+</html>

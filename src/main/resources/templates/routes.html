@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Routes · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('routes')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Route Suggestion')}"></div>
+    <div class="content">
+
+        <div class="card">
+            <h2>Find a Route</h2>
+            <p class="muted" style="margin-top:0;">
+                Computes the shortest route (by distance) and the least congested route
+                (distance × congestion) using Dijkstra's algorithm over the road network.
+            </p>
+            <div class="toolbar" style="margin-bottom:0;">
+                <div class="grow">
+                    <label>Source</label>
+                    <select id="source">
+                        <option value="">Select…</option>
+                        <option th:each="loc : ${locations}" th:value="${loc}" th:text="${loc}"></option>
+                    </select>
+                </div>
+                <div class="grow">
+                    <label>Destination</label>
+                    <select id="destination">
+                        <option value="">Select…</option>
+                        <option th:each="loc : ${locations}" th:value="${loc}" th:text="${loc}"></option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="findRoute()">Find Routes</button>
+            </div>
+            <div id="msg" style="margin-top:12px;"></div>
+        </div>
+
+        <div id="results" class="route-result" style="display:none;">
+            <div class="card">
+                <h2>🏁 Shortest Route</h2>
+                <div id="shortestPath"></div>
+                <p class="muted">Total distance: <strong id="shortestCost"></strong></p>
+            </div>
+            <div class="card">
+                <h2>🟢 Least Congested Route</h2>
+                <div id="congestedPath"></div>
+                <p class="muted">Weighted cost: <strong id="congestedCost"></strong></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/common.js}"></script>
+<script>
+    function renderPath(nodes) {
+        return nodes.map(n => `<span class="path-chip">${escapeHtml(n)}</span>`)
+            .join('<span class="path-arrow">→</span>');
+    }
+
+    async function findRoute() {
+        const source = document.getElementById('source').value;
+        const destination = document.getElementById('destination').value;
+        const msg = document.getElementById('msg');
+        const results = document.getElementById('results');
+        msg.innerHTML = '';
+        if (!source || !destination) {
+            msg.innerHTML = '<div class="alert alert-error">Select both source and destination.</div>';
+            return;
+        }
+        try {
+            const r = await api(`/api/routes/suggest?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}`);
+            document.getElementById('shortestPath').innerHTML = renderPath(r.shortest.nodes);
+            document.getElementById('shortestCost').textContent = r.shortest.totalCost + ' km';
+            document.getElementById('congestedPath').innerHTML = renderPath(r.leastCongested.nodes);
+            document.getElementById('congestedCost').textContent = r.leastCongested.totalCost;
+            results.style.display = 'grid';
+        } catch (e) {
+            results.style.display = 'none';
+            msg.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+        }
+    }
+</script>
+</body>
+</html>

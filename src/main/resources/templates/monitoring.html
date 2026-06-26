@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
+<head th:replace="~{fragments/layout :: head('Monitoring · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('monitoring')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Traffic Monitoring')}"></div>
+    <div class="content">
+
+        <div sec:authorize="hasAnyRole('ADMIN','TRAFFIC_POLICE')" class="card" style="margin-bottom:22px;">
+            <h2>Log Traffic Reading</h2>
+            <div class="toolbar" style="margin-bottom:0;">
+                <div class="grow">
+                    <label>Area</label>
+                    <input type="text" id="f-area" placeholder="e.g. MG Road"/>
+                </div>
+                <div class="grow">
+                    <label>Vehicle Count</label>
+                    <input type="number" id="f-count" min="0" value="0"/>
+                </div>
+                <div class="grow">
+                    <label>Traffic Level (optional — auto if blank)</label>
+                    <select id="f-level">
+                        <option value="">Auto-suggest</option>
+                        <option th:each="l : ${levels}" th:value="${l}" th:text="${l}"></option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="submitReading()">Submit</button>
+            </div>
+            <div id="formMsg" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="toolbar">
+            <div class="grow">
+                <input type="text" id="search" placeholder="🔍 Search by area…"/>
+            </div>
+            <select id="levelFilter" style="width:auto;">
+                <option value="">All levels</option>
+                <option th:each="l : ${levels}" th:value="${l}" th:text="${l}"></option>
+            </select>
+            <select id="viewMode" style="width:auto;">
+                <option value="latest">Current (latest per area)</option>
+                <option value="all">Full history</option>
+            </select>
+        </div>
+
+        <div class="card">
+            <table class="data">
+                <thead>
+                <tr><th>Area</th><th>Vehicles</th><th>Level</th><th>Green Time</th><th>Recorded By</th><th>Timestamp</th></tr>
+                </thead>
+                <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/common.js}"></script>
+<script>
+    const canLog = document.getElementById('f-area') !== null;
+    let data = [];
+
+    async function load() {
+        const mode = document.getElementById('viewMode').value;
+        data = await api(mode === 'latest' ? '/api/traffic/latest' : '/api/traffic');
+        render();
+    }
+
+    function render() {
+        const q = document.getElementById('search').value.toLowerCase();
+        const lvl = document.getElementById('levelFilter').value;
+        const rows = data
+            .filter(d => (d.area || '').toLowerCase().includes(q))
+            .filter(d => !lvl || d.trafficLevel === lvl);
+        const tbody = document.getElementById('rows');
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="muted">No records.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(d => `<tr>
+            <td>${escapeHtml(d.area)}</td>
+            <td>${d.vehicleCount}</td>
+            <td>${badge(d.trafficLevel)}</td>
+            <td>${d.greenTimeSeconds}s</td>
+            <td class="muted">${escapeHtml(d.recordedBy)}</td>
+            <td class="muted">${fmtDateTime(d.timestamp)}</td>
+        </tr>`).join('');
+    }
+
+    async function submitReading() {
+        const level = document.getElementById('f-level').value;
+        const body = JSON.stringify({
+            area: document.getElementById('f-area').value,
+            vehicleCount: parseInt(document.getElementById('f-count').value || '0', 10),
+            trafficLevel: level || null
+        });
+        const msg = document.getElementById('formMsg');
+        try {
+            await api('/api/traffic', { method: 'POST', body });
+            msg.innerHTML = '<div class="alert alert-success">Reading recorded and signals optimized.</div>';
+            document.getElementById('f-area').value = '';
+            document.getElementById('f-count').value = '0';
+            document.getElementById('f-level').value = '';
+            load();
+        } catch (e) {
+            msg.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+        }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('levelFilter').addEventListener('change', render);
+    document.getElementById('viewMode').addEventListener('change', load);
+    load();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Profile · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('profile')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('My Profile')}"></div>
+    <div class="content">
+        <div class="card" style="max-width:520px;">
+            <h2>Account Details</h2>
+            <div class="form-row">
+                <label>Full Name</label>
+                <div th:text="${profile.fullName}">name</div>
+            </div>
+            <div class="form-row">
+                <label>Username</label>
+                <div th:text="${profile.username}">username</div>
+            </div>
+            <div class="form-row">
+                <label>Role</label>
+                <div><span class="badge badge-GREEN" th:text="${profile.role}">role</span></div>
+            </div>
+            <div class="form-row">
+                <label>Member Since</label>
+                <div th:text="${#temporals.format(profile.createdAt, 'yyyy-MM-dd HH:mm')}">date</div>
+            </div>
+        </div>
+    </div>
+</div>
+<script th:src="@{/js/common.js}"></script>
+</body>
+</html>

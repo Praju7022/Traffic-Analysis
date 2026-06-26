@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
+<head th:replace="~{fragments/layout :: head('Signals · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('signals')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Traffic Signal Management')}"></div>
+    <div class="content">
+
+        <div class="toolbar">
+            <div class="grow">
+                <input type="text" id="search" placeholder="🔍 Search by location…"/>
+            </div>
+            <button class="btn btn-primary" sec:authorize="hasRole('ADMIN')"
+                    onclick="openCreate()">+ Add Signal</button>
+        </div>
+
+        <div class="card">
+            <table class="data">
+                <thead>
+                <tr>
+                    <th>Location</th><th>Status</th><th>Traffic Level</th>
+                    <th>Green Time</th><th>Updated</th><th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit modal -->
+<div class="modal-backdrop" id="signalModal">
+    <div class="modal">
+        <h2 id="modalTitle">Add Signal</h2>
+        <input type="hidden" id="signalId"/>
+        <div class="form-row">
+            <label>Location</label>
+            <input type="text" id="f-location"/>
+        </div>
+        <div class="form-row">
+            <label>Status</label>
+            <select id="f-status">
+                <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"></option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>Traffic Level</label>
+            <select id="f-level">
+                <option th:each="l : ${levels}" th:value="${l}" th:text="${l}"></option>
+            </select>
+        </div>
+        <div id="modalError" class="alert alert-error" style="display:none;"></div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal('signalModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="saveSignal()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/common.js}"></script>
+<script th:inline="javascript">
+    const isAdmin = /*[[${#authorization.expression('hasRole(''ADMIN'')')}]]*/ false;
+    const canFlip = /*[[${#authorization.expression('hasAnyRole(''ADMIN'',''TRAFFIC_POLICE'')')}]]*/ false;
+    const STATUSES = ['RED', 'YELLOW', 'GREEN', 'NON_FUNCTIONAL'];
+    let allSignals = [];
+
+    async function load() {
+        allSignals = await api('/api/signals');
+        render();
+    }
+
+    function render() {
+        const q = document.getElementById('search').value.toLowerCase();
+        const rows = allSignals.filter(s => (s.location || '').toLowerCase().includes(q));
+        const tbody = document.getElementById('rows');
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="muted">No signals found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(s => {
+            let actions = '';
+            if (canFlip) {
+                actions += `<select class="btn-sm" style="width:auto;display:inline-block;"
+                    onchange="flip('${s.id}', this.value)">
+                    ${STATUSES.map(st => `<option value="${st}" ${st === s.status ? 'selected' : ''}>${st}</option>`).join('')}
+                </select> `;
+            }
+            if (isAdmin) {
+                actions += `<button class="btn btn-sm" onclick='openEdit(${JSON.stringify(JSON.stringify(s))})'>Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="del('${s.id}')">Delete</button>`;
+            }
+            return `<tr>
+                <td>${escapeHtml(s.location)}</td>
+                <td>${badge(s.status)}</td>
+                <td>${badge(s.trafficLevel)}</td>
+                <td>${s.greenTimeSeconds}s</td>
+                <td class="muted">${fmtDateTime(s.updatedAt)}</td>
+                <td>${actions || '<span class="muted">—</span>'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function openCreate() {
+        document.getElementById('modalTitle').textContent = 'Add Signal';
+        document.getElementById('signalId').value = '';
+        document.getElementById('f-location').value = '';
+        document.getElementById('f-status').value = 'RED';
+        document.getElementById('f-level').value = 'LOW';
+        document.getElementById('modalError').style.display = 'none';
+        openModal('signalModal');
+    }
+
+    function openEdit(json) {
+        const s = JSON.parse(json);
+        document.getElementById('modalTitle').textContent = 'Edit Signal';
+        document.getElementById('signalId').value = s.id;
+        document.getElementById('f-location').value = s.location;
+        document.getElementById('f-status').value = s.status;
+        document.getElementById('f-level').value = s.trafficLevel;
+        document.getElementById('modalError').style.display = 'none';
+        openModal('signalModal');
+    }
+
+    async function saveSignal() {
+        const id = document.getElementById('signalId').value;
+        const body = JSON.stringify({
+            location: document.getElementById('f-location').value,
+            status: document.getElementById('f-status').value,
+            trafficLevel: document.getElementById('f-level').value
+        });
+        try {
+            if (id) {
+                await api('/api/signals/' + id, { method: 'PUT', body });
+            } else {
+                await api('/api/signals', { method: 'POST', body });
+            }
+            closeModal('signalModal');
+            load();
+        } catch (e) {
+            const el = document.getElementById('modalError');
+            el.textContent = e.message;
+            el.style.display = 'block';
+        }
+    }
+
+    async function flip(id, status) {
+        try { await api('/api/signals/' + id + '/status?status=' + status, { method: 'PATCH' }); load(); }
+        catch (e) { alert(e.message); }
+    }
+
+    async function del(id) {
+        if (!confirm('Delete this signal?')) return;
+        try { await api('/api/signals/' + id, { method: 'DELETE' }); load(); }
+        catch (e) { alert(e.message); }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    load();
+</script>
+</body>
+</html>

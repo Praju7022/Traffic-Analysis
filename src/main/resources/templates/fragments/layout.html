@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title}">Smart Traffic Control</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+
+<!-- Sidebar fragment. Pass the active page key. -->
+<nav th:fragment="sidebar(active)" class="sidebar">
+    <div class="brand"><span class="logo">🚦</span> SmartTraffic</div>
+
+    <div class="nav-section">Overview</div>
+    <a th:href="@{/dashboard}" class="nav-link"
+       th:classappend="${active == 'dashboard'} ? ' active'">📊 Dashboard</a>
+    <a th:href="@{/reports}" class="nav-link"
+       th:classappend="${active == 'reports'} ? ' active'">📈 Analytics</a>
+
+    <div class="nav-section">Operations</div>
+    <a th:href="@{/signals}" class="nav-link"
+       th:classappend="${active == 'signals'} ? ' active'">🚥 Signals</a>
+    <a th:href="@{/monitoring}" class="nav-link"
+       th:classappend="${active == 'monitoring'} ? ' active'">🛰️ Monitoring</a>
+    <a th:href="@{/accidents}" class="nav-link"
+       th:classappend="${active == 'accidents'} ? ' active'">⚠️ Accidents</a>
+    <a th:href="@{/routes}" class="nav-link"
+       th:classappend="${active == 'routes'} ? ' active'">🗺️ Routes</a>
+
+    <div class="nav-section">Account</div>
+    <a th:href="@{/profile}" class="nav-link"
+       th:classappend="${active == 'profile'} ? ' active'">👤 Profile</a>
+</nav>
+
+<!-- Topbar fragment. Pass the page heading. -->
+<div th:fragment="topbar(heading)" class="topbar">
+    <h1 th:text="${heading}">Page</h1>
+    <div style="display:flex; align-items:center; gap:18px;">
+        <div class="notif-wrap">
+            <button class="btn notif-btn" id="notifToggle">🔔
+                <span class="notif-badge" id="notifBadge" style="display:none;">0</span>
+            </button>
+            <div class="notif-panel" id="notifPanel">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                    <strong>Notifications</strong>
+                    <a href="#" id="markRead" class="muted" style="font-size:12px;">Mark all read</a>
+                </div>
+                <div id="notifList"><div class="muted">Loading…</div></div>
+            </div>
+        </div>
+        <span class="muted" sec:authentication="name">user</span>
+        <span class="badge badge-GREEN" sec:authentication="principal.authorities">role</span>
+        <form th:action="@{/logout}" method="post" style="margin:0;">
+            <button class="btn btn-sm" type="submit">Logout</button>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

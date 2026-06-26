@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Analytics · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('reports')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Analytics Dashboard')}"></div>
+    <div class="content">
+
+        <div class="grid-2">
+            <div class="card"><h2>Traffic Level Distribution</h2><canvas id="levelChart" height="160"></canvas></div>
+            <div class="card"><h2>Accidents by Status</h2><canvas id="accidentStatusChart" height="160"></canvas></div>
+        </div>
+
+        <div style="height:18px;"></div>
+
+        <div class="card"><h2>Daily Traffic Trend (vehicle counts)</h2><canvas id="dailyChart" height="90"></canvas></div>
+
+        <div style="height:18px;"></div>
+
+        <div class="grid-2">
+            <div class="card"><h2>Monthly Traffic Trend</h2><canvas id="monthlyChart" height="160"></canvas></div>
+            <div class="card"><h2>Accidents by Month</h2><canvas id="accidentMonthChart" height="160"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/vendor/chart.umd.min.js}"></script>
+<script th:src="@{/js/common.js}"></script>
+<script>
+    Chart.defaults.color = '#8b97a7';
+    Chart.defaults.borderColor = '#2a3543';
+    const PALETTE = ['#22c55e', '#eab308', '#ef4444', '#3b82f6', '#a855f7', '#06b6d4'];
+
+    function keys(obj) { return Object.keys(obj); }
+    function vals(obj) { return Object.values(obj); }
+
+    async function load() {
+        const a = await api('/api/analytics/summary');
+
+        new Chart(document.getElementById('levelChart'), {
+            type: 'bar',
+            data: {
+                labels: keys(a.trafficLevelDistribution),
+                datasets: [{ label: 'Areas', data: vals(a.trafficLevelDistribution),
+                    backgroundColor: ['#22c55e', '#eab308', '#ef4444'] }]
+            },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        new Chart(document.getElementById('accidentStatusChart'), {
+            type: 'pie',
+            data: {
+                labels: keys(a.accidentsByStatus),
+                datasets: [{ data: vals(a.accidentsByStatus), backgroundColor: PALETTE }]
+            }
+        });
+
+        new Chart(document.getElementById('dailyChart'), {
+            type: 'line',
+            data: {
+                labels: keys(a.dailyTrafficTrend),
+                datasets: [{ label: 'Vehicles', data: vals(a.dailyTrafficTrend),
+                    borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,.2)', fill: true, tension: .3 }]
+            },
+            options: { scales: { y: { beginAtZero: true } } }
+        });
+
+        new Chart(document.getElementById('monthlyChart'), {
+            type: 'bar',
+            data: {
+                labels: keys(a.monthlyTrafficTrend),
+                datasets: [{ label: 'Vehicles', data: vals(a.monthlyTrafficTrend), backgroundColor: '#3b82f6' }]
+            },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        new Chart(document.getElementById('accidentMonthChart'), {
+            type: 'line',
+            data: {
+                labels: keys(a.accidentsByMonth),
+                datasets: [{ label: 'Accidents', data: vals(a.accidentsByMonth),
+                    borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,.2)', fill: true, tension: .3 }]
+            },
+            options: { scales: { y: { beginAtZero: true } } }
+        });
+    }
+    load();
+</script>
+</body>
+</html>

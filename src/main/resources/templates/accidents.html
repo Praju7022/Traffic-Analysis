@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
+<head th:replace="~{fragments/layout :: head('Accidents · SmartTraffic')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: sidebar('accidents')}"></nav>
+<div class="main">
+    <div th:replace="~{fragments/layout :: topbar('Accident Reporting')}"></div>
+    <div class="content">
+
+        <div class="card" style="margin-bottom:22px;">
+            <h2>Report an Accident</h2>
+            <div class="toolbar" style="margin-bottom:0;">
+                <div class="grow">
+                    <label>Location</label>
+                    <input type="text" id="f-location" placeholder="e.g. Ring Road Jn"/>
+                </div>
+                <div class="grow" style="flex:2;">
+                    <label>Description</label>
+                    <input type="text" id="f-desc" placeholder="What happened?"/>
+                </div>
+                <button class="btn btn-primary" onclick="report()">Submit Report</button>
+            </div>
+            <div id="formMsg" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="toolbar">
+            <div class="grow"><input type="text" id="search" placeholder="🔍 Search by location…"/></div>
+            <select id="statusFilter" style="width:auto;">
+                <option value="">All statuses</option>
+                <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"></option>
+            </select>
+        </div>
+
+        <div class="card">
+            <table class="data">
+                <thead>
+                <tr><th>Location</th><th>Description</th><th>Status</th><th>Reported By</th><th>Reported At</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Details modal -->
+<div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+        <h2>Accident Details</h2>
+        <div id="detailBody"></div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal('detailModal')">Close</button>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/common.js}"></script>
+<script th:inline="javascript">
+    const canManage = /*[[${#authorization.expression('hasAnyRole(''ADMIN'',''TRAFFIC_POLICE'')')}]]*/ false;
+    const STATUSES = ['REPORTED', 'UNDER_INVESTIGATION', 'RESOLVED'];
+    let accidents = [];
+
+    async function load() {
+        accidents = await api('/api/accidents');
+        render();
+    }
+
+    function render() {
+        const q = document.getElementById('search').value.toLowerCase();
+        const sf = document.getElementById('statusFilter').value;
+        const rows = accidents
+            .filter(a => (a.location || '').toLowerCase().includes(q))
+            .filter(a => !sf || a.status === sf);
+        const tbody = document.getElementById('rows');
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="muted">No reports.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(a => {
+            let actions = `<button class="btn btn-sm" onclick='viewDetail(${JSON.stringify(JSON.stringify(a))})'>View</button>`;
+            if (canManage) {
+                actions += ` <select class="btn-sm" style="width:auto;display:inline-block;"
+                    onchange="updateStatus('${a.id}', this.value)">
+                    ${STATUSES.map(s => `<option value="${s}" ${s === a.status ? 'selected' : ''}>${s.replace(/_/g,' ')}</option>`).join('')}
+                </select>`;
+            }
+            return `<tr>
+                <td>${escapeHtml(a.location)}</td>
+                <td>${escapeHtml((a.description || '').slice(0, 50))}${(a.description||'').length > 50 ? '…' : ''}</td>
+                <td>${badge(a.status)}</td>
+                <td class="muted">${escapeHtml(a.reportedBy)}</td>
+                <td class="muted">${fmtDateTime(a.reportedAt)}</td>
+                <td>${actions}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function viewDetail(json) {
+        const a = JSON.parse(json);
+        document.getElementById('detailBody').innerHTML = `
+            <div class="form-row"><label>Location</label><div>${escapeHtml(a.location)}</div></div>
+            <div class="form-row"><label>Description</label><div>${escapeHtml(a.description)}</div></div>
+            <div class="form-row"><label>Status</label><div>${badge(a.status)}</div></div>
+            <div class="form-row"><label>Reported By</label><div>${escapeHtml(a.reportedBy)}</div></div>
+            <div class="form-row"><label>Reported At</label><div>${fmtDateTime(a.reportedAt)}</div></div>
+            <div class="form-row"><label>Last Updated</label><div>${fmtDateTime(a.updatedAt)}</div></div>`;
+        openModal('detailModal');
+    }
+
+    async function report() {
+        const body = JSON.stringify({
+            location: document.getElementById('f-location').value,
+            description: document.getElementById('f-desc').value
+        });
+        const msg = document.getElementById('formMsg');
+        try {
+            await api('/api/accidents', { method: 'POST', body });
+            msg.innerHTML = '<div class="alert alert-success">Report submitted.</div>';
+            document.getElementById('f-location').value = '';
+            document.getElementById('f-desc').value = '';
+            load();
+        } catch (e) {
+            msg.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+        }
+    }
+
+    async function updateStatus(id, status) {
+        try { await api('/api/accidents/' + id + '/status?status=' + status, { method: 'PATCH' }); load(); }
+        catch (e) { alert(e.message); }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('statusFilter').addEventListener('change', render);
+    load();
+</script>
+</body>
+</html>
